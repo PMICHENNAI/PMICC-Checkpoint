@@ -10,6 +10,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <script src="config.js"></script>
 <script src="api.js"></script>
+<link rel="stylesheet" href="executive.css">
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -214,6 +215,7 @@
   </div>
 
   <div class="tab-bar">
+    <button class="tab-btn exec-tab" id="tab-btn-executive" onclick="switchTab('executive')">★ Executive</button>
     <button class="tab-btn active" id="tab-btn-attendance" onclick="switchTab('attendance')">Attendance</button>
     <button class="tab-btn" id="tab-btn-volunteers" onclick="switchTab('volunteers')">Volunteers</button>
     <button class="tab-btn" id="tab-btn-reports" onclick="switchTab('reports')">Reports</button>
@@ -223,6 +225,7 @@
     <button class="tab-btn super-admin-only" id="tab-btn-auditlog" onclick="switchTab('auditlog')" style="display:none;">Audit Log</button>
   </div>
 
+  <div id="executive-view" style="display:none;"><div id="exec-root"></div></div>
   <div id="attendance-view">
     <div id="table-wrapper"></div>
   </div>
@@ -250,6 +253,26 @@
       <button onclick="submitOnDemandReport()">Send Report</button>
     </div>
     <div class="vol-status-msg" id="report-status-msg"></div>
+
+    <h3 class="pl-h">Upcoming &amp; current events: participant lists</h3>
+    <p class="pl-note">View, download or email the registered and cancelled participants of events happening today or later. Cancelled shows who cancelled and who was auto-cancelled because they are not an active member.</p>
+    <div class="add-volunteer-form">
+      <select id="upcoming-event-select" style="flex:2;min-width:220px;"><option value="">Loading events...</option></select>
+      <select id="upcoming-list-type" style="flex:1;min-width:190px;">
+        <option value="registered">Registered participants</option>
+        <option value="cancelled">Cancelled participants</option>
+        <option value="both">Registered + cancelled</option>
+      </select>
+    </div>
+    <div class="add-volunteer-form" style="margin-top:8px;">
+      <input type="email" id="upcoming-recipient-input" placeholder="Email to (blank = my own email)">
+      <button onclick="viewParticipantList()">View</button>
+      <button onclick="downloadParticipantList()">Download CSV</button>
+      <button onclick="emailParticipantListNow()">Email</button>
+    </div>
+    <div class="vol-status-msg" id="upcoming-status-msg"></div>
+    <div id="upcoming-summary"></div>
+    <div id="upcoming-table-wrap" style="overflow-x:auto;"></div>
   </div>
 
   <div id="branding-view">
@@ -525,6 +548,9 @@
   function switchTab(tab) {
     currentTab = tab;
     document.getElementById('tab-btn-attendance').classList.toggle('active', tab === 'attendance');
+    document.getElementById('tab-btn-executive').classList.toggle('active', tab === 'executive');
+    document.body.classList.toggle('exec-active', tab === 'executive');
+    if (tab !== 'executive' && window.leaveExecutive) window.leaveExecutive();
     document.getElementById('tab-btn-volunteers').classList.toggle('active', tab === 'volunteers');
     document.getElementById('tab-btn-reports').classList.toggle('active', tab === 'reports');
     document.getElementById('tab-btn-branding').classList.toggle('active', tab === 'branding');
@@ -532,6 +558,7 @@
     document.getElementById('tab-btn-admins').classList.toggle('active', tab === 'admins');
     document.getElementById('tab-btn-auditlog').classList.toggle('active', tab === 'auditlog');
     document.getElementById('attendance-view').style.display = tab === 'attendance' ? 'block' : 'none';
+    document.getElementById('executive-view').style.display = (tab === 'executive') ? 'block' : 'none';
     document.getElementById('volunteers-view').style.display = tab === 'volunteers' ? 'block' : 'none';
     document.getElementById('reports-view').style.display = tab === 'reports' ? 'block' : 'none';
     document.getElementById('branding-view').style.display = tab === 'branding' ? 'block' : 'none';
@@ -542,9 +569,10 @@
   }
 
   function loadActiveTab() {
-    if (currentTab === 'attendance') loadDashboard();
+    if (currentTab === 'executive') loadExecutive();
+    else if (currentTab === 'attendance') loadDashboard();
     else if (currentTab === 'volunteers') loadVolunteers();
-    else if (currentTab === 'reports') loadReportEvents();
+    else if (currentTab === 'reports') { loadReportEvents(); if (window.loadUpcomingReportEvents) loadUpcomingReportEvents(); }
     else if (currentTab === 'events') loadEventsList();
     else if (currentTab === 'admins') loadAdmins();
     else if (currentTab === 'auditlog') loadAuditLog();
@@ -1493,5 +1521,8 @@
     return div.innerHTML;
   }
 </script>
+<script src="vendor/chart.umd.js"></script>
+<script src="executive.js"></script>
+<script src="reports-upcoming.js"></script>
 </body>
 </html>

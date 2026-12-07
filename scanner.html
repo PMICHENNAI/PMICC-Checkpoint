@@ -301,7 +301,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-
 <button class="btn-reset" id="reset-button" onclick="resetAttendanceScannerView()">Scan Next Registration</button>
 
 <div id="manual-checkin-panel">
-  <input type="text" id="manual-search-input" class="manual-search-input" placeholder="Search by name, email, or PMI ID" onkeydown="if(event.key==='Enter'){runManualSearch();}">
+  <input type="text" id="manual-search-input" class="manual-search-input" placeholder="Search by name, email, or PMI ID (events within 5 days)" onkeydown="if(event.key==='Enter'){runManualSearch();}">
   <button class="btn-resend" onclick="runManualSearch()">Search</button>
   <div id="manual-search-results"></div>
 </div>
@@ -997,7 +997,7 @@ function runManualSearch() {
 function renderManualSearchResults(results) {
   const resultsDiv = document.getElementById('manual-search-results');
   if (!results || results.length === 0) {
-    resultsDiv.innerHTML = '<div class="manual-status-note">No matches found.</div>';
+    resultsDiv.innerHTML = '<div class="manual-status-note">No registered participant found. Only events from 5 days ago to 5 days ahead are searched.</div>';
     return;
   }
 
@@ -1008,7 +1008,7 @@ function renderManualSearchResults(results) {
     row.innerHTML = `
       <div class="manual-result-info">
         <strong>${escapeForDisplay(r.name || '(no name)')}</strong><br>
-        ${escapeForDisplay(r.eventName)}<br>
+        ${escapeForDisplay(r.eventName)}${r.eventDate ? ' · ' + escapeForDisplay(r.eventDate) : ''}<br>
         ${escapeForDisplay(r.maskedEmail)} · PMI ${escapeForDisplay(r.pmiId)}
       </div>`;
     const btn = document.createElement('button');
