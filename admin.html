@@ -63,12 +63,14 @@
 
   #volunteers-view, #reports-view, #branding-view, #admins-view, #auditlog-view, #events-view { display: none; }
 
-  #new-event-name, #new-event-date, #new-event-mode, #register-form-event-mode, #new-event-audience, #register-form-event-audience, #register-form-url, #register-form-event-name, #register-form-event-date { width: 100%; box-sizing: border-box; padding: 12px; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 10px; }
+  #new-event-name, #new-event-date, #new-event-owner, #register-form-event-owner, #new-event-start, #new-event-end, #register-form-event-start, #register-form-event-end, #new-event-mode, #register-form-event-mode, #new-event-audience, #register-form-event-audience, #register-form-url, #register-form-event-name, #register-form-event-date { width: 100%; box-sizing: border-box; padding: 12px; font-size: 14px; border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 10px; }
+  .event-time-row { display: flex; gap: 10px; margin-bottom: 8px; } .event-time-row label { flex: 1; font-size: 12px; font-weight: 700; color: #475569; } .event-time-row input { margin-top: 4px; }
   .event-mode-hint { font-size: 12px; color: #64748b; margin: -4px 0 10px; }
   .event-mode-badge { display: inline-block; padding: 2px 9px; border-radius: 10px; font-size: 11px; font-weight: 700; }
   .event-mode-physical { background: #e0ecff; color: #1e3a8a; }
   .event-mode-members { background: #fef3c7; color: #92400e; }
   .event-mode-open { background: #e2e8f0; color: #334155; }
+  .event-mode-zoom { background: #dbeafe; color: #1d4ed8; }
   .event-mode-virtual { background: #ede9fe; color: #5b21b6; }
   .register-form-link { font-size: 12px; color: #002855; text-decoration: underline; cursor: pointer; }
   .register-form-panel { margin-top: 10px; padding: 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; }
@@ -309,6 +311,17 @@
       <option value="Members + Non-Members">Members + Non-Members - PMI ID optional</option>
     </select>
     <div class="event-mode-hint">Members Only: the PMI ID question becomes mandatory and is checked against the membership list.</div>
+    <div class="event-time-row">
+      <label>Start time (IST, optional)<input type="time" id="new-event-start"></label>
+      <label>End time (IST, optional)<input type="time" id="new-event-end"></label>
+    </div>
+    <input type="email" id="new-event-owner" placeholder="Event owner's VP email (blank = you), e.g. vpmarketing@pmi-chennai.org">
+    <div class="event-mode-hint">All times are Indian time. The post-event report goes to communications@ and the event owner.</div>
+    <div id="new-event-zoom-box" style="display:none;margin-bottom:10px;">
+      <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:700;color:#1d4ed8;"><input type="checkbox" id="new-event-zoom" checked style="width:auto;margin:0;"> Create a Zoom meeting (personal join links and attendance tracking)</label>
+      <div class="event-mode-hint">Needs a start and end time. Only one Zoom meeting can run at a time, so overlapping events are blocked (15-minute buffer).</div>
+      <label id="new-event-zoom-override-wrap" style="display:none;gap:8px;align-items:center;font-size:12px;font-weight:700;color:#b45309;"><input type="checkbox" id="new-event-zoom-override" style="width:auto;margin:0;"> Override the overlap check (Super Admin only)</label>
+    </div>
 
     <div id="custom-questions-list"></div>
     <button type="button" class="btn-add-question" onclick="addQuestionRow()">+ Add a question</button>
@@ -334,6 +347,12 @@
           <option value="Members Only">Members Only - PMI ID required and verified</option>
           <option value="Members + Non-Members">Members + Non-Members - PMI ID optional</option>
         </select>
+        <div class="event-time-row">
+          <label>Start time (IST, optional)<input type="time" id="register-form-event-start"></label>
+          <label>End time (IST, optional)<input type="time" id="register-form-event-end"></label>
+        </div>
+        <input type="email" id="register-form-event-owner" placeholder="Event owner's VP email (blank = you), e.g. vpmarketing@pmi-chennai.org">
+        <div class="event-mode-hint">All times are Indian time. The post-event report goes to communications@ and the event owner.</div>
         <button id="register-form-btn" onclick="submitRegisterExistingForm()" style="width:auto;padding:9px 16px;font-size:13px;">Register Form</button>
         <div class="vol-status-msg" id="register-form-status"></div>
       </div>
@@ -1163,6 +1182,9 @@
     const eventDate = document.getElementById('new-event-date').value;
     const eventMode = document.getElementById('new-event-mode').value;
     const eventAudience = document.getElementById('new-event-audience').value;
+    const startTime = document.getElementById('new-event-start').value, endTime = document.getElementById('new-event-end').value, ownerEmail = document.getElementById('new-event-owner').value.trim();
+    const zoomOn = eventMode === 'Virtual' && document.getElementById('new-event-zoom').checked;
+    const zoomOverride = zoomOn && document.getElementById('new-event-zoom-override').checked;
     const statusDiv = document.getElementById('create-event-status');
     const resultDiv = document.getElementById('create-event-result');
     const btn = document.getElementById('create-event-btn');
@@ -1171,6 +1193,9 @@
     if (!eventDate) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Event date is required.'; return; }
     if (!eventMode) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Please choose the event mode (Physical or Virtual).'; return; }
     if (!eventAudience) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Please choose who can register (Members Only or Members + Non-Members).'; return; }
+    if ((startTime && !endTime) || (!startTime && endTime)) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Please enter both the start and end time, or leave both blank.'; return; }
+    if (startTime && endTime <= startTime) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'The end time must be after the start time.'; return; }
+    if (zoomOn && (!startTime || !endTime)) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'A Zoom meeting needs a start time and an end time.'; return; }
 
     const collected = collectCustomQuestions();
     if (collected.error) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = collected.error; return; }
@@ -1181,13 +1206,14 @@
     statusDiv.textContent = '';
     resultDiv.style.display = 'none';
 
-    callServer('createEventForm', [adminToken, eventName, eventDate, collected.questions, eventMode, eventAudience])
+    callServer('createEventForm', [adminToken, eventName, eventDate, collected.questions, eventMode, eventAudience, startTime, endTime, ownerEmail, zoomOn, zoomOverride])
       .then(function(response) {
         btn.disabled = false;
         btn.textContent = 'Create Event Form';
         if (response.sessionExpired) { handleSessionExpired(); return; }
         statusDiv.className = 'vol-status-msg ' + (response.success ? 'success' : 'error');
         statusDiv.textContent = response.message;
+        if (!response.success && response.overlap && adminTier === 'SuperAdmin') document.getElementById('new-event-zoom-override-wrap').style.display = 'flex';
         if (response.success) {
           resultDiv.style.display = 'block';
           resultDiv.innerHTML =
@@ -1203,7 +1229,9 @@
           document.getElementById('new-event-date').value = '';
           document.getElementById('new-event-mode').value = '';
           document.getElementById('new-event-audience').value = '';
+          document.getElementById('new-event-start').value = ''; document.getElementById('new-event-end').value = ''; document.getElementById('new-event-owner').value = '';
           document.getElementById('custom-questions-list').innerHTML = '';
+          document.getElementById('new-event-zoom-override').checked = false; document.getElementById('new-event-zoom-override-wrap').style.display = 'none'; document.getElementById('new-event-zoom-box').style.display = 'none';
           loadEventsList();
         }
       })
@@ -1256,14 +1284,15 @@
     sorted.forEach(function(ev) {
       const badgeClass = ev.status === 'Open' ? 'event-status-open' : 'event-status-closed';
       html += '<tr>' +
-        '<td data-label="Event">' + escapeForDisplay(ev.eventName) + '</td>' +
-        '<td data-label="Date">' + escapeForDisplay(ev.eventDate) + '</td>' +
+        '<td data-label="Event">' + escapeForDisplay(ev.eventName) + (ev.zoomMeetingId ? ' <span class="event-mode-badge event-mode-zoom">🎥 Zoom</span>' : '') + '</td>' +
+        '<td data-label="Date" title="Owner: ' + escapeForDisplay(ev.ownerEmail || '') + '">' + escapeForDisplay(ev.eventDate) + (ev.startTime ? '<br><small>' + escapeForDisplay(ev.startTime + (ev.endTime ? '–' + ev.endTime : '')) + ' IST</small>' : '') + '</td>' +
         '<td data-label="Mode"><span class="event-mode-badge ' + (ev.eventMode === 'Virtual' ? 'event-mode-virtual' : 'event-mode-physical') + '">' + escapeForDisplay(ev.eventMode || 'Physical') + '</span></td>' +
         '<td data-label="Audience"><span class="event-mode-badge ' + (ev.eventAudience === 'Members Only' ? 'event-mode-members' : 'event-mode-open') + '">' + escapeForDisplay(ev.eventAudience || 'Members + Non-Members') + '</span></td>' +
         '<td data-label="Created By">' + escapeForDisplay(ev.createdBy) + '</td>' +
         '<td data-label="Status"><span class="event-status-badge ' + badgeClass + '">' + escapeForDisplay(ev.status) + '</span></td>' +
         '<td data-label="" class="vol-actions">' +
           '<a href="' + ev.formViewUrl + '" target="_blank" style="font-size:12px;margin-right:10px;">View</a>' +
+          ((ev.zoomMeetingId && adminTier === 'SuperAdmin') ? '<button class="btn-vol-edit" onclick="openZoomHostLink(\'' + escapeForDisplay(String(ev.zoomMeetingId)) + '\')">Host link</button> ' : '') +
           (ev.canManage ? '<a href="' + ev.formEditUrl + '" target="_blank" style="font-size:12px;margin-right:10px;">Edit</a>' : '') +
           (ev.canManage
             ? (ev.status === 'Open'
@@ -1306,6 +1335,7 @@
     const eventDate = document.getElementById('register-form-event-date').value;
     const eventMode = document.getElementById('register-form-event-mode').value;
     const eventAudience = document.getElementById('register-form-event-audience').value;
+    const startTime = document.getElementById('register-form-event-start').value, endTime = document.getElementById('register-form-event-end').value, ownerEmail = document.getElementById('register-form-event-owner').value.trim();
     const statusDiv = document.getElementById('register-form-status');
     const btn = document.getElementById('register-form-btn');
 
@@ -1314,13 +1344,15 @@
     if (!eventDate) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Event date is required.'; return; }
     if (!eventMode) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Please choose the event mode (Physical or Virtual).'; return; }
     if (!eventAudience) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Please choose who can register (Members Only or Members + Non-Members).'; return; }
+    if ((startTime && !endTime) || (!startTime && endTime)) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'Please enter both the start and end time, or leave both blank.'; return; }
+    if (startTime && endTime <= startTime) { statusDiv.className = 'vol-status-msg error'; statusDiv.textContent = 'The end time must be after the start time.'; return; }
 
     btn.disabled = true;
     btn.textContent = 'Registering...';
     statusDiv.className = 'vol-status-msg';
     statusDiv.textContent = '';
 
-    callServer('registerExistingEventForm', [adminToken, formUrl, eventName, eventDate, eventMode, eventAudience])
+    callServer('registerExistingEventForm', [adminToken, formUrl, eventName, eventDate, eventMode, eventAudience, startTime, endTime, ownerEmail])
       .then(function(response) {
         btn.disabled = false;
         btn.textContent = 'Register Form';
@@ -1333,6 +1365,7 @@
           document.getElementById('register-form-event-date').value = '';
           document.getElementById('register-form-event-mode').value = '';
           document.getElementById('register-form-event-audience').value = '';
+          document.getElementById('register-form-event-start').value = ''; document.getElementById('register-form-event-end').value = ''; document.getElementById('register-form-event-owner').value = '';
           loadEventsList();
         }
       })
@@ -1520,6 +1553,21 @@
     div.textContent = str || '';
     return div.innerHTML;
   }
+</script>
+<script>
+(function () {
+  var mode = document.getElementById('new-event-mode');
+  if (mode) mode.addEventListener('change', function () {
+    document.getElementById('new-event-zoom-box').style.display = (mode.value === 'Virtual') ? 'block' : 'none';
+  });
+  window.openZoomHostLink = function (meetingId) {
+    callServer('getZoomHostLink', [adminToken, meetingId]).then(function (r) {
+      if (r.sessionExpired) { handleSessionExpired(); return; }
+      if (r.success && /^https:\/\/[a-z0-9.]*zoom\.us\//.test(r.startUrl)) window.open(r.startUrl, '_blank', 'noopener');
+      else alert(r.message || 'Could not open the host link.');
+    }).catch(function () { alert('Could not open the host link.'); });
+  };
+})();
 </script>
 <script src="vendor/chart.umd.js"></script>
 <script src="executive.js"></script>
